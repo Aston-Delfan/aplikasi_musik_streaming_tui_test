@@ -1,95 +1,138 @@
-## APLIKASI MUSIK STREAMING - TUI
+# Aplikasi Musik Streaming TUI
 
-## Identitas
-- Nama kelompok: Kelompok Warung
-- Anggota: 
-    1. Antonius Aston Delfan (2501020078)
-    2. ⁠I Wayan Farrel Ichiro (2501020067)
-    3. ⁠Muhamad Iqbal Ar'rayyan (2501020082)
-- Studi kasus UTS: Aplikasi Musik Streaming
+## Identitas Kelompok
+- **Nama Kelompok**: Kelompok Warung
+- **Anggota**:
+  1. Antonius Aston Delfan (2501020078)
+  2. I Wayan Farrel Ichiro (2501020067)
+  3. Muhamad Iqbal Ar'rayyan (2501020082)
+- **Studi Kasus**: Aplikasi Musik Streaming berbasis TUI (*Text-based User Interface*)
 
-## Deskripsi Sistem
-Aplikasi musik streaming sederhana. `Audio` adalah class induk dengan turunan `Lagu` dan `EpisodePodcast`. `Pengguna` memiliki kumpulan `Playlist` dan terbagi menjadi `PenggunaFree` (diiklankan dan dibatasi skip) serta `PenggunaPremium` (dapat mengunduh lewat `DownloadMixin`). Pada tugas P9, setiap penolakan data atau pelanggaran aturan bisnis dilaporkan melalui custom exception, bukan `print` atau nilai kembalian.
+---
 
-## Tabel Aturan Bisnis
-| Aturan | Class/Method | Exception |
+## (a) Deskripsi Aplikasi dan Studi Kasus
+Aplikasi Musik Streaming TUI adalah aplikasi terminal interaktif berorientasi objek yang dibangun dengan Python, **Textual**, dan **SQLite**. Aplikasi ini memungkinkan pengguna mengelola katalog konten audio (`Lagu` dan `EpisodePodcast`), mengelola akun pengguna (`PenggunaFree` dan `PenggunaPremium`), memutar audio, mengelola `Playlist`, serta mengunduh audio secara offline untuk pengguna Premium.
+
+Seluruh arsitektur dipisahkan secara berlapis (*layered architecture*):
+- `src/models/` — Layer domain OOP (Encapsulation, Inheritance, Polymorphism, Abstraction).
+- `src/repositories/` — Layer akses data SQLite dengan *parameterized query* (`?`) dan abstraksi `BaseRepository`.
+- `src/services/` — Layer logika bisnis yang menghubungkan TUI dengan domain model dan repository.
+- `src/ui/` — Layer antarmuka TUI menggunakan **Textual**.
+- `src/exceptions.py` — Hierarki *custom exception* (`MusikStreamingError` dan turunannya).
+
+---
+
+## (b) Daftar Class, Tanggung Jawab, dan Hubungan Antar-Class
+
+### 1. Layer Model (`src/models/`)
+| Class | Tanggung Jawab | Hubungan |
 |---|---|---|
-| Durasi audio harus lebih dari 0 detik | `Audio.durasi` (setter) | `DurasiTidakValidError` |
-| Teks lagu harus berformat judul-artis-menit:detik | `Lagu.dari_teks` | `FormatTeksLaguError` |
-| Nama playlist tidak boleh kosong | `Playlist.nama` (setter) | `NamaPlaylistKosongError` |
-| Lagu yang sama tidak boleh ditambahkan dua kali | `Playlist.tambah_lagu` | `LaguDuplikatError` |
-| Pengguna Free dibatasi 6 kali skip | `PenggunaFree.skip` | `BatasSkipHabisError` |
-| Username tidak boleh kosong | `Pengguna.username` (setter) | `UsernameKosongError` |
-| Audio yang sama tidak boleh diunduh dua kali | `DownloadMixin.unduh` | `UnduhanDuplikatError` |
+| `Audio` (`ABC`) | Class induk abstrak konten audio (`judul`, `durasi`, `@abstractmethod putar()`) | Induk dari `Lagu` dan `EpisodePodcast` |
+| `Lagu` | Representasi lagu (`artis`, `dari_teks()`, override `putar()`, `__str__()`, `__eq__()`) | Mewarisi `Audio` |
+| `EpisodePodcast` | Representasi episode podcast (`host`, `nomor`, override `putar()`, `__str__()`) | Mewarisi `Audio` |
+| `Pengguna` (`ABC`) | Class induk abstrak pengguna (`username`, `buat_playlist()`, `@abstractmethod putar()`, `skip()`) | Induk dari `PenggunaFree` dan `PenggunaPremium`; memiliki `Playlist` |
+| `PenggunaFree` | Pengguna gratis dengan iklan dan batas 6 kali skip | Mewarisi `Pengguna` |
+| `DownloadMixin` | Mixin untuk fitur mengunduh audio (`unduh()`, `unduhan`) | Diwarisi oleh `PenggunaPremium` (*multiple inheritance*) |
+| `PenggunaPremium` | Pengguna berbayar (320 kbps, tanpa iklan, bebas skip, dapat mengunduh) | Mewarisi `DownloadMixin` dan `Pengguna` |
+| `Playlist` | Mengelola daftar `Audio` milik pengguna (`tambah_lagu()`, `hapus_lagu()`) | Dimiliki oleh `Pengguna`, berisi objek `Audio` |
 
-## Class Diagram Revisi
+### 2. Layer Repository (`src/repositories/`)
+| Class | Tanggung Jawab | Hubungan |
+|---|---|---|
+| `DatabaseManager` | Mengelola koneksi SQLite, skema tabel, dan *seed data* awal | Digunakan oleh seluruh repository |
+| `BaseRepository` (`ABC`) | Kontrak abstrak CRUD (`create`, `get_by_id`, `get_all`, `update`, `delete`) | Induk dari seluruh repository |
+| `AudioRepository` | CRUD tabel `audio` dengan *parameterized query* | Mewarisi `BaseRepository` |
+| `PenggunaRepository` | CRUD tabel `pengguna` dan relasi `unduhan` | Mewarisi `BaseRepository` |
+| `PlaylistRepository` | CRUD tabel `playlist` dan relasi `playlist_item` | Mewarisi `BaseRepository` |
+
+### 3. Layer Service, UI, & Exception
+| Class | Tanggung Jawab |
+|---|---|
+| `MusikService` | Orkestrasi aturan bisnis, validasi, dan transaksi antar-repository |
+| `MusikStreamingApp` | Aplikasi TUI berbasis Textual (`TabbedContent`, `DataTable`, form CRUD, tombol `Keluar`) |
+| `MusikStreamingError` & turunannya | Menangani kesalahan bisnis dan basis data tanpa menghentikan aplikasi |
+
 ![Class Diagram](docs/class_diagram.png)
 
-## Daftar Custom Exception
-| Nama | Class induk | Atribut konteks | Kapan dimunculkan | Method | Penanganan |
-|---|---|---|---|---|---|
-| `MusikStreamingError` | `Exception` | - | Base exception aplikasi | - | Penangkap umum di `main` |
-| `DurasiTidakValidError` | `MusikStreamingError` | `durasi` | Durasi kurang dari atau sama dengan 0 | `Audio.durasi` | Pesan gagal ubah durasi |
-| `FormatTeksLaguError` | `MusikStreamingError` | `teks` | Teks lagu salah format | `Lagu.dari_teks` | Pesan gagal beserta `__cause__` |
-| `NamaPlaylistKosongError` | `MusikStreamingError` | `nama` | Nama playlist kosong | `Playlist.nama` | Pesan gagal membuat playlist |
-| `LaguDuplikatError` | `MusikStreamingError` | `playlist`, `judul` | Lagu sudah ada di playlist | `Playlist.tambah_lagu` | Pesan gagal tambah lagu |
-| `BatasSkipHabisError` | `MusikStreamingError` | `username`, `batas` | Sisa skip habis | `PenggunaFree.skip` | Pesan gagal skip |
-| `UsernameKosongError` | `MusikStreamingError` | `username` | Username kosong | `Pengguna.username` | Pesan gagal membuat pengguna |
-| `UnduhanDuplikatError` | `MusikStreamingError` | `username`, `judul` | Audio sudah pernah diunduh | `DownloadMixin.unduh` | Pesan gagal unduh |
+---
 
-## Penerapan Exception Handling
-- `try/except/else/finally`: dipakai pada penambahan lagu ke playlist di `main.py`, dengan urutan `except` dari spesifik (`LaguDuplikatError`) ke umum (`MusikStreamingError`).
-- `raise ... from e`: dipakai pada `Lagu.dari_teks`, penyebab aslinya ditampilkan lewat `e.__cause__`.
-- EAFP: `Lagu.dari_teks` langsung melakukan `split` dan `int`, lalu menangkap `ValueError`. Di `main.py`, operasi `tambah_lagu`, `skip`, dan `unduh` langsung dijalankan di dalam `try`, lalu kegagalannya ditangkap tanpa pemeriksaan di muka.
-- LBYL: `Playlist.tambah_lagu`, `PenggunaFree.skip`, dan `DownloadMixin.unduh` memeriksa aturan bisnis lebih dulu karena murah diperiksa.
-- Class domain tidak mencetak pesan error. Penampilan pesan dilakukan di file `main.py`.
+## (c) Struktur Basis Data (SQLite)
 
-## Cara Menjalankan
-```
-python src/main.py
-```
-Contoh output:
-```
-=== PLAYLIST ===
-Berhasil menambahkan Iqro
-[LOG] percobaan tambah lagu Iqro
-Gagal tambah lagu: Lagu 'Senja di Kuta' sudah ada di playlist Lagu Santai
-[LOG] percobaan tambah lagu Senja di Kuta
-Playlist Lagu Santai: 3 lagu, 10:58
+Basis data disimpan secara lokal di `data/musik_streaming.db` dengan `PRAGMA foreign_keys = ON`.
 
-=== PENGGUNA FREE ===
-[Iklan] Memutar lagu Senja di Kuta oleh Arya
-ibal melewati lagu (sisa skip: 5)
-ibal melewati lagu (sisa skip: 4)
-ibal melewati lagu (sisa skip: 3)
-ibal melewati lagu (sisa skip: 2)
-ibal melewati lagu (sisa skip: 1)
-ibal melewati lagu (sisa skip: 0)
-Gagal skip: Batas skip habis, upgrade ke Premium
+1. **`pengguna`**
+   - `id` (`INTEGER PRIMARY KEY AUTOINCREMENT`)
+   - `username` (`TEXT NOT NULL UNIQUE`)
+   - `tipe` (`TEXT NOT NULL CHECK (tipe IN ('free', 'premium'))`)
+   - `sisa_skip` (`INTEGER NOT NULL DEFAULT 6`)
+   - `kualitas` (`TEXT NOT NULL DEFAULT '320 kbps'`)
+2. **`audio`**
+   - `id` (`INTEGER PRIMARY KEY AUTOINCREMENT`)
+   - `judul` (`TEXT NOT NULL`)
+   - `durasi` (`INTEGER NOT NULL CHECK (durasi > 0)`)
+   - `jenis` (`TEXT NOT NULL CHECK (jenis IN ('lagu', 'podcast'))`)
+   - `artis_atau_host` (`TEXT NOT NULL`)
+   - `nomor_episode` (`INTEGER`)
+3. **`playlist`**
+   - `id` (`INTEGER PRIMARY KEY AUTOINCREMENT`)
+   - `nama` (`TEXT NOT NULL`)
+   - `pengguna_id` (`INTEGER NOT NULL`, FK -> `pengguna.id ON DELETE CASCADE`)
+4. **`playlist_item`**
+   - `playlist_id` (`INTEGER NOT NULL`, FK -> `playlist.id ON DELETE CASCADE`)
+   - `audio_id` (`INTEGER NOT NULL`, FK -> `audio.id ON DELETE CASCADE`)
+   - `PRIMARY KEY (playlist_id, audio_id)`
+5. **`unduhan`**
+   - `pengguna_id` (`INTEGER NOT NULL`, FK -> `pengguna.id ON DELETE CASCADE`)
+   - `audio_id` (`INTEGER NOT NULL`, FK -> `audio.id ON DELETE CASCADE`)
+   - `PRIMARY KEY (pengguna_id, audio_id)`
 
-=== PENGGUNA PREMIUM ===
-Memutar podcast Ngobrol Teknologi eps. 12 bersama Budi [320 kbps]
-Langit Biru berhasil diunduh
-Gagal unduh: Audio 'Langit Biru' sudah diunduh oleh sari
+---
 
-=== VALIDASI DAN PERBANDINGAN ===
-Gagal ubah durasi: Durasi harus lebih dari 0 detik, diberikan -10
-Gagal membuat lagu: Format teks lagu 'Langit Biru-Dewi' tidak valid, gunakan judul-artis-menit:detik
-Penyebab: not enough values to unpack (expected 3, got 2)
-Gagal membuat playlist: Nama playlist tidak boleh kosong
-Gagal membuat pengguna: Username tidak boleh kosong
-lagu1 == lagu3: True
-lagu1 == lagu2: False
-Jumlah audio: 6
-MRO Premium: PenggunaPremium -> DownloadMixin -> Pengguna -> object
-Ngobrol Teknologi bersama Budi (eps. 12, 30:00)
-Playlist Lagu Santai: 3 lagu, 10:58
-Senja di Kuta oleh Arya (3:35)
-```
+## (d) Daftar Fitur dan Tangkapan Layar
 
-## Pembagian Peran
-| Anggota | Peran |
-|---|---|
-| Aston (2501020078) | `exceptions.py` (base), `audio.py`, `lagu.py`, `episode_podcast.py`, class diagram |
-| Ichiro (2501020067) | `playlist.py`, README |
-| Iqbal (2501020082) | `pengguna.py`, `main.py`, output program |
+- **Katalog & Pemutar Audio**: Melihat daftar lagu & podcast, pencarian judul/artis, tambah lagu/podcast (termasuk input cepat `judul-artis-menit:detik`), ubah data audio, hapus audio, putar audio (polimorfik sesuai tipe pengguna), skip lagu (dengan pengurangan batas skip untuk Free), serta unduh audio (khusus Premium).
+- **Manajemen Playlist**: Membuat playlist baru, mengubah nama playlist, menghapus playlist, menambah audio dari katalog ke playlist, dan menghapus audio dari playlist.
+- **Manajemen Pengguna & Unduhan**: Melihat daftar pengguna, mengganti pengguna aktif, menambah/mengubah/menghapus pengguna, reset batas skip pengguna Free, dan melihat daftar unduhan pengguna aktif.
+- **Navigasi & Keluar**: Tampilan bertab menggunakan Textual dengan shortcut keyboard (`q` untuk Keluar, `r` untuk Refresh) serta tombol **Keluar**.
+
+> **Catatan Tangkapan Layar**: Setelah menjalankan aplikasi di terminal lokal, tambahkan tangkapan layar ke folder `docs/` dan tautkan di bawah ini:
+> - `![Tampilan Katalog & Pemutar](docs/screenshot_katalog.png)`
+> - `![Tampilan Playlist](docs/screenshot_playlist.png)`
+> - `![Tampilan Pengguna & Unduhan](docs/screenshot_pengguna.png)`
+
+---
+
+## (e) Pembagian Tugas Anggota
+
+| Anggota | NIM | Bagian yang Dikerjakan |
+|---|---|---|
+| Antonius Aston Delfan | 2501020078 | `exceptions.py`, layer `models/` (`Audio`, `Lagu`, `EpisodePodcast`), `AudioRepository`, dan class diagram |
+| I Wayan Farrel Ichiro | 2501020067 | `models/playlist.py`, `DatabaseManager`, `BaseRepository`, `PlaylistRepository`, dan dokumentasi `README.md` |
+| Muhamad Iqbal Ar'rayyan | 2501020082 | `models/pengguna.py`, `PenggunaRepository`, `MusikService`, TUI Textual (`src/ui/app.py`), dan `src/main.py` |
+
+---
+
+## (f) Cara Instalasi dan Menjalankan Aplikasi
+
+1. **Clone repository dan masuk ke direktori proyek**:
+   ```bash
+   git clone <url-repository-kelompok>
+   cd <nama-folder-proyek>
+   ```
+2. **Buat virtual environment (opsional, disarankan)**:
+   ```bash
+   python -m venv .venv
+   # Windows PowerShell:
+   .venv\Scripts\Activate.ps1
+   # Linux/macOS:
+   source .venv/bin/activate
+   ```
+3. **Install dependensi**:
+   ```bash
+   pip install -r requirements.txt
+   ```
+4. **Jalankan aplikasi**:
+   ```bash
+   python src/main.py
+   ```
+   Saat pertama kali dijalankan, aplikasi akan otomatis membuat database SQLite di `data/musik_streaming.db` beserta data contoh awal.
