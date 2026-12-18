@@ -1,5 +1,5 @@
 class MusikStreamingError(Exception):
-    pass
+    """Base exception untuk seluruh kesalahan bisnis dan sistem aplikasi."""
 
 
 class DurasiTidakValidError(MusikStreamingError):
@@ -11,8 +11,9 @@ class DurasiTidakValidError(MusikStreamingError):
 class FormatTeksLaguError(MusikStreamingError):
     def __init__(self, teks):
         self.teks = teks
-        super().__init__(f"Format teks lagu '{teks}' tidak valid, gunakan judul-artis-menit:detik")
-
+        super().__init__(
+            f"Format teks lagu '{teks}' tidak valid, gunakan judul-artis-menit:detik"
+        )
 
 
 class NamaPlaylistKosongError(MusikStreamingError):
@@ -26,7 +27,6 @@ class LaguDuplikatError(MusikStreamingError):
         self.playlist = playlist
         self.judul = judul
         super().__init__(f"Lagu '{judul}' sudah ada di playlist {playlist}")
-
 
 
 class BatasSkipHabisError(MusikStreamingError):
@@ -47,3 +47,22 @@ class UnduhanDuplikatError(MusikStreamingError):
         self.username = username
         self.judul = judul
         super().__init__(f"Audio '{judul}' sudah diunduh oleh {username}")
+
+
+class DataTidakDitemukanError(MusikStreamingError):
+    def __init__(self, entitas, identifier):
+        self.entitas = entitas
+        self.identifier = identifier
+        super().__init__(f"{entitas} dengan identitas '{identifier}' tidak ditemukan")
+
+
+class DatabaseError(MusikStreamingError):
+    def __init__(self, pesan):
+        self.pesan = pesan
+        super().__init__(f"Kesalahan basis data: {pesan}")
+
+
+class AksesDitolakError(MusikStreamingError):
+    def __init__(self, pesan):
+        self.pesan = pesan
+        super().__init__(pesan)
