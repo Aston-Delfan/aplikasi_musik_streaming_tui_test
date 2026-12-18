@@ -8,10 +8,11 @@ class Audio(ABC):
 
     jumlah_audio = 0
 
-    def __init__(self, judul, durasi, audio_id=None):
+    def __init__(self, judul, durasi, audio_id=None, file_path=None):
         self._id = audio_id
         self._judul = judul.strip() if isinstance(judul, str) else judul
         self.durasi = durasi
+        self.file_path = file_path
         Audio.jumlah_audio += 1
 
     @property
@@ -39,6 +40,16 @@ class Audio(ABC):
         if nilai <= 0:
             raise DurasiTidakValidError(nilai)
         self._durasi = nilai
+
+    @property
+    def file_path(self):
+        return self._file_path
+
+    @file_path.setter
+    def file_path(self, nilai):
+        if isinstance(nilai, str):
+            nilai = nilai.strip() or None
+        self._file_path = nilai
 
     @staticmethod
     def format_durasi(detik):

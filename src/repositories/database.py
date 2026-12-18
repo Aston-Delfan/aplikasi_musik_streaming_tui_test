@@ -48,7 +48,8 @@ class DatabaseManager:
                         durasi INTEGER NOT NULL CHECK (durasi > 0),
                         jenis TEXT NOT NULL CHECK (jenis IN ('lagu', 'podcast')),
                         artis_atau_host TEXT NOT NULL,
-                        nomor_episode INTEGER
+                        nomor_episode INTEGER,
+                        file_path TEXT
                     );
 
                     CREATE TABLE IF NOT EXISTS playlist (
@@ -75,6 +76,12 @@ class DatabaseManager:
                     );
                     """
                 )
+                kolom_audio = {
+                    row["name"]
+                    for row in conn.execute("PRAGMA table_info(audio)").fetchall()
+                }
+                if "file_path" not in kolom_audio:
+                    conn.execute("ALTER TABLE audio ADD COLUMN file_path TEXT")
         except sqlite3.Error as e:
             raise DatabaseError(str(e)) from e
 

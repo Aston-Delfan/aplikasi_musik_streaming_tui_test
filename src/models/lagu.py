@@ -6,8 +6,8 @@ from .audio import Audio
 class Lagu(Audio):
     """Representasi konten audio bertipe lagu."""
 
-    def __init__(self, judul, durasi, artis, audio_id=None):
-        super().__init__(judul, durasi, audio_id=audio_id)
+    def __init__(self, judul, durasi, artis, audio_id=None, file_path=None):
+        super().__init__(judul, durasi, audio_id=audio_id, file_path=file_path)
         self._artis = artis.strip() if isinstance(artis, str) else artis
 
     @property

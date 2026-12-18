@@ -66,3 +66,9 @@ class AksesDitolakError(MusikStreamingError):
     def __init__(self, pesan):
         self.pesan = pesan
         super().__init__(pesan)
+
+
+class FileAudioTidakDitemukanError(MusikStreamingError):
+    def __init__(self, file_path):
+        self.file_path = file_path
+        super().__init__(f"File audio '{file_path}' tidak ditemukan")

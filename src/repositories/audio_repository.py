@@ -11,12 +11,14 @@ class AudioRepository(BaseRepository):
 
     @staticmethod
     def _row_to_model(row):
+        file_path = row["file_path"] if "file_path" in row.keys() else None
         if row["jenis"] == "lagu":
             return Lagu(
                 judul=row["judul"],
                 durasi=row["durasi"],
                 artis=row["artis_atau_host"],
                 audio_id=row["id"],
+                file_path=file_path,
             )
         return EpisodePodcast(
             judul=row["judul"],
@@ -24,6 +26,7 @@ class AudioRepository(BaseRepository):
             host=row["artis_atau_host"],
             nomor=row["nomor_episode"] or 1,
             audio_id=row["id"],
+            file_path=file_path,
         )
 
     def create(self, audio):
@@ -35,10 +38,17 @@ class AudioRepository(BaseRepository):
             with self._db.get_connection() as conn:
                 cursor = conn.execute(
                     """
-                    INSERT INTO audio (judul, durasi, jenis, artis_atau_host, nomor_episode)
-                    VALUES (?, ?, ?, ?, ?)
+                    INSERT INTO audio (judul, durasi, jenis, artis_atau_host, nomor_episode, file_path)
+                    VALUES (?, ?, ?, ?, ?, ?)
                     """,
-                    (audio.judul, audio.durasi, jenis, artis_atau_host, nomor_episode),
+                    (
+                        audio.judul,
+                        audio.durasi,
+                        jenis,
+                        artis_atau_host,
+                        nomor_episode,
+                        audio.file_path,
+                    ),
                 )
                 audio.id = cursor.lastrowid
                 return audio
@@ -87,7 +97,7 @@ class AudioRepository(BaseRepository):
                 cursor = conn.execute(
                     """
                     UPDATE audio
-                    SET judul = ?, durasi = ?, jenis = ?, artis_atau_host = ?, nomor_episode = ?
+                    SET judul = ?, durasi = ?, jenis = ?, artis_atau_host = ?, nomor_episode = ?, file_path = ?
                     WHERE id = ?
                     """,
                     (
@@ -96,6 +106,7 @@ class AudioRepository(BaseRepository):
                         jenis,
                         artis_atau_host,
                         nomor_episode,
+                        audio.file_path,
                         audio.id,
                     ),
                 )

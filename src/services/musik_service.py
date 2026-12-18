@@ -8,13 +8,17 @@ from models import (
 )
 
 
+from .audio_player import AudioPlayer
+
+
 class MusikService:
     """Service layer yang menghubungkan UI dengan domain model dan repository."""
 
-    def __init__(self, audio_repo, pengguna_repo, playlist_repo):
+    def __init__(self, audio_repo, pengguna_repo, playlist_repo, audio_player=None):
         self._audio_repo = audio_repo
         self._pengguna_repo = pengguna_repo
         self._playlist_repo = playlist_repo
+        self._audio_player = audio_player or AudioPlayer()
 
     # === AUDIO ===
     def semua_audio(self):
@@ -26,8 +30,8 @@ class MusikService:
             return self.semua_audio()
         return self._audio_repo.search_by_judul(kata)
 
-    def tambah_lagu(self, judul, durasi, artis):
-        lagu = Lagu(judul=judul, durasi=int(durasi), artis=artis)
+    def tambah_lagu(self, judul, durasi, artis, file_path=None):
+        lagu = Lagu(judul=judul, durasi=int(durasi), artis=artis, file_path=file_path)
         return self._audio_repo.create(lagu)
 
     def tambah_lagu_dari_teks(self, teks):
@@ -37,16 +41,21 @@ class MusikService:
             raise
         return self._audio_repo.create(lagu)
 
-    def tambah_podcast(self, judul, durasi, host, nomor):
+    def tambah_podcast(self, judul, durasi, host, nomor, file_path=None):
         podcast = EpisodePodcast(
-            judul=judul, durasi=int(durasi), host=host, nomor=int(nomor)
+            judul=judul,
+            durasi=int(durasi),
+            host=host,
+            nomor=int(nomor),
+            file_path=file_path,
         )
         return self._audio_repo.create(podcast)
 
-    def ubah_audio(self, audio_id, judul, durasi, artis_atau_host, nomor=None):
+    def ubah_audio(self, audio_id, judul, durasi, artis_atau_host, nomor=None, file_path=None):
         audio = self._audio_repo.get_by_id(audio_id)
         audio.judul = judul
         audio.durasi = int(durasi)
+        audio.file_path = file_path
         if isinstance(audio, Lagu):
             audio.artis = artis_atau_host
         else:
@@ -93,14 +102,22 @@ class MusikService:
     def putar_audio(self, pengguna_id, audio_id):
         pengguna = self._pengguna_repo.get_by_id(pengguna_id)
         audio = self._audio_repo.get_by_id(audio_id)
-        return pengguna.putar(audio)
+        pesan = pengguna.putar(audio)
+        if audio.file_path:
+            self._audio_player.play(audio.file_path)
+            return f"{pesan} ♫"
+        return pesan
 
     def skip_audio(self, pengguna_id):
         pengguna = self._pengguna_repo.get_by_id(pengguna_id)
         pesan = pengguna.skip()
+        self._audio_player.stop()
         if isinstance(pengguna, PenggunaFree):
             self._pengguna_repo.update(pengguna)
         return pesan
+
+    def hentikan_audio(self):
+        self._audio_player.stop()
 
     def unduh_audio(self, pengguna_id, audio_id):
         pengguna = self._pengguna_repo.get_by_id(pengguna_id)
