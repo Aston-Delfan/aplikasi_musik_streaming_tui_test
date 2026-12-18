@@ -131,6 +131,7 @@ class MusikStreamingApp(App):
 
                     with Horizontal(classes="row-actions"):
                         yield Button("Putar", id="btn-putar", variant="success")
+                        yield Button("Stop", id="btn-stop", variant="default")
                         yield Button("Skip", id="btn-skip", variant="warning")
                         yield Button("Unduh", id="btn-unduh", variant="primary")
                         yield Button("Isi Form Ubah", id="btn-isi-ubah-audio")
@@ -155,6 +156,10 @@ class MusikStreamingApp(App):
                             yield Input(
                                 placeholder="No. Episode (khusus podcast)",
                                 id="input-nomor-podcast",
+                            )
+                            yield Input(
+                                placeholder="Path file audio (opsional, mis. assets/audio/lagu.mp3)",
+                                id="input-file-audio",
                             )
                         with Horizontal(classes="row-actions"):
                             yield Button(
@@ -291,6 +296,7 @@ class MusikStreamingApp(App):
         tabel_unduhan.add_columns("ID", "Judul", "Info")
 
     def action_keluar(self) -> None:
+        self._service.hentikan_audio()
         self.exit()
 
     def action_refresh_semua(self) -> None:
@@ -467,6 +473,8 @@ class MusikStreamingApp(App):
             self._muat_audio()
         elif btn_id == "btn-putar":
             self._aksi_putar()
+        elif btn_id == "btn-stop":
+            self._aksi_stop()
         elif btn_id == "btn-skip":
             self._aksi_skip()
         elif btn_id == "btn-unduh":
@@ -514,6 +522,11 @@ class MusikStreamingApp(App):
         except MusikStreamingError as e:
             self.notify(str(e), severity="error")
 
+    def _aksi_stop(self) -> None:
+        self._service.hentikan_audio()
+        self.query_one("#status-putar", Static).update("Status Putar: Pemutaran dihentikan")
+        self.notify("Pemutaran audio dihentikan.")
+
     def _aksi_skip(self) -> None:
         if self._active_user_id is None:
             self.notify("Pilih pengguna aktif terlebih dahulu.", severity="warning")
@@ -550,6 +563,7 @@ class MusikStreamingApp(App):
                 return
             self.query_one("#input-judul-audio", Input).value = audio.judul
             self.query_one("#input-durasi-audio", Input).value = str(audio.durasi)
+            self.query_one("#input-file-audio", Input).value = audio.file_path or ""
             if isinstance(audio, Lagu):
                 self.query_one("#select-jenis-audio", Select).value = "lagu"
                 self.query_one("#input-artis-audio", Input).value = audio.artis
@@ -568,14 +582,17 @@ class MusikStreamingApp(App):
         durasi_str = self.query_one("#input-durasi-audio", Input).value
         artis = self.query_one("#input-artis-audio", Input).value
         nomor_str = self.query_one("#input-nomor-podcast", Input).value
+        file_path = self.query_one("#input-file-audio", Input).value
 
         try:
             durasi = int(durasi_str)
             if jenis == "lagu":
-                self._service.tambah_lagu(judul, durasi, artis)
+                self._service.tambah_lagu(judul, durasi, artis, file_path=file_path)
             else:
                 nomor = int(nomor_str) if nomor_str.strip() else 1
-                self._service.tambah_podcast(judul, durasi, artis, nomor)
+                self._service.tambah_podcast(
+                    judul, durasi, artis, nomor, file_path=file_path
+                )
             self._muat_audio()
             self.notify("Audio berhasil ditambahkan.")
         except ValueError:
@@ -591,12 +608,13 @@ class MusikStreamingApp(App):
         durasi_str = self.query_one("#input-durasi-audio", Input).value
         artis = self.query_one("#input-artis-audio", Input).value
         nomor_str = self.query_one("#input-nomor-podcast", Input).value
+        file_path = self.query_one("#input-file-audio", Input).value
 
         try:
             durasi = int(durasi_str)
             nomor = int(nomor_str) if nomor_str.strip() else None
             self._service.ubah_audio(
-                self._selected_audio_id, judul, durasi, artis, nomor
+                self._selected_audio_id, judul, durasi, artis, nomor, file_path=file_path
             )
             self._muat_audio()
             self._muat_playlist()

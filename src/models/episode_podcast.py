@@ -4,8 +4,8 @@ from .audio import Audio
 class EpisodePodcast(Audio):
     """Representasi konten audio bertipe episode podcast."""
 
-    def __init__(self, judul, durasi, host, nomor, audio_id=None):
-        super().__init__(judul, durasi, audio_id=audio_id)
+    def __init__(self, judul, durasi, host, nomor, audio_id=None, file_path=None):
+        super().__init__(judul, durasi, audio_id=audio_id, file_path=file_path)
         self._host = host.strip() if isinstance(host, str) else host
         self._nomor = int(nomor)
 
