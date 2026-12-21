@@ -497,11 +497,34 @@ class MusikStreamingApp(App):
             self.notify("Pilih pengguna aktif terlebih dahulu.", severity="warning")
             return
         try:
-            pesan = self._service.skip_audio(self._active_user_id)
-            self.query_one("#status-putar", Static).update(f"Status Putar: {pesan}")
+            pesan_skip = self._service.skip_audio(self._active_user_id)
             self._update_status_pengguna()
             self._muat_pengguna()
-            self.notify(pesan)
+
+            tabel = self.query_one("#tabel-audio", DataTable)
+            rows = tabel.ordered_rows
+            if not rows:
+                self.query_one("#status-putar", Static).update(
+                    f"Status Putar: {pesan_skip}"
+                )
+                self.notify(pesan_skip)
+                return
+
+            keys = [row.key.value for row in rows]
+            if str(self._selected_audio_id) in keys:
+                next_index = (keys.index(str(self._selected_audio_id)) + 1) % len(keys)
+            else:
+                next_index = 0
+
+            next_audio_id = int(keys[next_index])
+            self._selected_audio_id = next_audio_id
+            tabel.move_cursor(row=next_index)
+
+            pesan_putar = self._service.putar_audio(self._active_user_id, next_audio_id)
+            self.query_one("#status-putar", Static).update(
+                f"Status Putar: {pesan_putar}"
+            )
+            self.notify(f"{pesan_skip} | {pesan_putar}")
         except MusikStreamingError as e:
             self.notify(str(e), severity="error")
 
