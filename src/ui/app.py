@@ -44,11 +44,15 @@ class MusikStreamingApp(App):
     #status-pengguna {
         width: 1fr;
         text-style: bold;
+        border-right: solid $primary;
+        padding-right: 2;
+        margin-right: 2;
     }
 
     #status-putar {
         width: 2fr;
         color: $accent;
+        padding-right: 2;
     }
 
     #btn-keluar {
