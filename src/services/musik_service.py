@@ -1,4 +1,4 @@
-from exceptions import AksesDitolakError, FormatTeksLaguError
+from exceptions import AksesDitolakError
 from models import (
     EpisodePodcast,
     Lagu,
@@ -24,6 +24,9 @@ class MusikService:
     def semua_audio(self):
         return self._audio_repo.get_all()
 
+    def ambil_audio(self, audio_id):
+        return self._audio_repo.get_by_id(audio_id)
+
     def cari_audio(self, kata_kunci):
         kata = kata_kunci.strip()
         if not kata:
@@ -35,10 +38,7 @@ class MusikService:
         return self._audio_repo.create(lagu)
 
     def tambah_lagu_dari_teks(self, teks):
-        try:
-            lagu = Lagu.dari_teks(teks)
-        except FormatTeksLaguError:
-            raise
+        lagu = Lagu.dari_teks(teks)
         return self._audio_repo.create(lagu)
 
     def tambah_podcast(self, judul, durasi, host, nomor, file_path=None):

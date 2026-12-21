@@ -24,11 +24,14 @@ class PenggunaRepository(BaseRepository):
             pengguna_id=row["id"],
         )
 
-    def create(self, pengguna):
+    @staticmethod
+    def _model_to_params(pengguna):
         tipe = "premium" if isinstance(pengguna, PenggunaPremium) else "free"
         sisa_skip = 0 if tipe == "premium" else pengguna.sisa_skip
         kualitas = pengguna.kualitas if tipe == "premium" else "128 kbps"
+        return (pengguna.username, tipe, sisa_skip, kualitas)
 
+    def create(self, pengguna):
         try:
             with self._db.get_connection() as conn:
                 cursor = conn.execute(
@@ -36,7 +39,7 @@ class PenggunaRepository(BaseRepository):
                     INSERT INTO pengguna (username, tipe, sisa_skip, kualitas)
                     VALUES (?, ?, ?, ?)
                     """,
-                    (pengguna.username, tipe, sisa_skip, kualitas),
+                    self._model_to_params(pengguna),
                 )
                 pengguna.id = cursor.lastrowid
                 return pengguna
@@ -67,10 +70,6 @@ class PenggunaRepository(BaseRepository):
             raise DatabaseError(str(e)) from e
 
     def update(self, pengguna):
-        tipe = "premium" if isinstance(pengguna, PenggunaPremium) else "free"
-        sisa_skip = 0 if tipe == "premium" else pengguna.sisa_skip
-        kualitas = pengguna.kualitas if tipe == "premium" else "128 kbps"
-
         try:
             with self._db.get_connection() as conn:
                 cursor = conn.execute(
@@ -79,7 +78,7 @@ class PenggunaRepository(BaseRepository):
                     SET username = ?, tipe = ?, sisa_skip = ?, kualitas = ?
                     WHERE id = ?
                     """,
-                    (pengguna.username, tipe, sisa_skip, kualitas, pengguna.id),
+                    (*self._model_to_params(pengguna), pengguna.id),
                 )
                 if cursor.rowcount == 0:
                     raise DataTidakDitemukanError("Pengguna", pengguna.id)

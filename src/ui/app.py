@@ -275,25 +275,17 @@ class MusikStreamingApp(App):
         self.action_refresh_semua()
 
     def _setup_tables(self) -> None:
-        tabel_audio = self.query_one("#tabel-audio", DataTable)
-        tabel_audio.cursor_type = "row"
-        tabel_audio.add_columns("ID", "Jenis", "Judul", "Artis / Host", "Eps", "Durasi")
-
-        tabel_playlist = self.query_one("#tabel-playlist", DataTable)
-        tabel_playlist.cursor_type = "row"
-        tabel_playlist.add_columns("ID", "Nama Playlist", "Jumlah Audio", "Total Durasi")
-
-        tabel_item = self.query_one("#tabel-playlist-item", DataTable)
-        tabel_item.cursor_type = "row"
-        tabel_item.add_columns("ID", "Judul", "Jenis", "Durasi")
-
-        tabel_pengguna = self.query_one("#tabel-pengguna", DataTable)
-        tabel_pengguna.cursor_type = "row"
-        tabel_pengguna.add_columns("ID", "Username", "Tipe", "Info")
-
-        tabel_unduhan = self.query_one("#tabel-unduhan", DataTable)
-        tabel_unduhan.cursor_type = "row"
-        tabel_unduhan.add_columns("ID", "Judul", "Info")
+        konfigurasi_tabel = {
+            "#tabel-audio": ("ID", "Jenis", "Judul", "Artis / Host", "Eps", "Durasi"),
+            "#tabel-playlist": ("ID", "Nama Playlist", "Jumlah Audio", "Total Durasi"),
+            "#tabel-playlist-item": ("ID", "Judul", "Jenis", "Durasi"),
+            "#tabel-pengguna": ("ID", "Username", "Tipe", "Info"),
+            "#tabel-unduhan": ("ID", "Judul", "Info"),
+        }
+        for selector, kolom in konfigurasi_tabel.items():
+            tabel = self.query_one(selector, DataTable)
+            tabel.cursor_type = "row"
+            tabel.add_columns(*kolom)
 
     def action_keluar(self) -> None:
         self._service.hentikan_audio()
@@ -427,13 +419,11 @@ class MusikStreamingApp(App):
         except MusikStreamingError as e:
             self.notify(str(e), severity="error")
 
-    # === EVENT HANDLERS TABEL ===
-    def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
-        row_key = event.row_key.value
+    # === EVENT HANDLERS TABEL & TOMBOL ===
+    def _pilih_baris_tabel(self, table_id: str | None, row_key: str | None) -> None:
         if row_key is None:
             return
         row_id = int(row_key)
-        table_id = event.data_table.id
         if table_id == "tabel-audio":
             self._selected_audio_id = row_id
         elif table_id == "tabel-playlist":
@@ -443,72 +433,47 @@ class MusikStreamingApp(App):
             self._selected_playlist_audio_id = row_id
         elif table_id == "tabel-pengguna":
             self._selected_user_row_id = row_id
+
+    def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
+        self._pilih_baris_tabel(event.data_table.id, event.row_key.value)
 
     def on_data_table_row_highlighted(self, event: DataTable.RowHighlighted) -> None:
-        row_key = event.row_key.value
-        if row_key is None:
-            return
-        row_id = int(row_key)
-        table_id = event.data_table.id
-        if table_id == "tabel-audio":
-            self._selected_audio_id = row_id
-        elif table_id == "tabel-playlist":
-            self._selected_playlist_id = row_id
-            self._muat_item_playlist(row_id)
-        elif table_id == "tabel-playlist-item":
-            self._selected_playlist_audio_id = row_id
-        elif table_id == "tabel-pengguna":
-            self._selected_user_row_id = row_id
+        self._pilih_baris_tabel(event.data_table.id, event.row_key.value)
 
-    # === EVENT HANDLERS TOMBOL ===
     def on_button_pressed(self, event: Button.Pressed) -> None:
-        btn_id = event.button.id
-        if btn_id == "btn-keluar":
-            self.action_keluar()
-        elif btn_id == "btn-cari-audio":
-            kata = self.query_one("#input-cari-audio", Input).value
-            self._muat_audio(kata)
-        elif btn_id == "btn-reset-audio":
-            self.query_one("#input-cari-audio", Input).value = ""
-            self._muat_audio()
-        elif btn_id == "btn-putar":
-            self._aksi_putar()
-        elif btn_id == "btn-stop":
-            self._aksi_stop()
-        elif btn_id == "btn-skip":
-            self._aksi_skip()
-        elif btn_id == "btn-unduh":
-            self._aksi_unduh()
-        elif btn_id == "btn-isi-ubah-audio":
-            self._isi_form_ubah_audio()
-        elif btn_id == "btn-tambah-audio":
-            self._aksi_tambah_audio()
-        elif btn_id == "btn-simpan-audio":
-            self._aksi_simpan_audio()
-        elif btn_id == "btn-hapus-audio":
-            self._aksi_hapus_audio()
-        elif btn_id == "btn-tambah-teks":
-            self._aksi_tambah_teks()
-        elif btn_id == "btn-buat-playlist":
-            self._aksi_buat_playlist()
-        elif btn_id == "btn-ubah-playlist":
-            self._aksi_ubah_playlist()
-        elif btn_id == "btn-hapus-playlist":
-            self._aksi_hapus_playlist()
-        elif btn_id == "btn-tambah-ke-playlist":
-            self._aksi_tambah_ke_playlist()
-        elif btn_id == "btn-hapus-dari-playlist":
-            self._aksi_hapus_dari_playlist()
-        elif btn_id == "btn-pilih-pengguna":
-            self._aksi_pilih_pengguna()
-        elif btn_id == "btn-reset-skip":
-            self._aksi_reset_skip()
-        elif btn_id == "btn-tambah-pengguna":
-            self._aksi_tambah_pengguna()
-        elif btn_id == "btn-ubah-pengguna":
-            self._aksi_ubah_pengguna()
-        elif btn_id == "btn-hapus-pengguna":
-            self._aksi_hapus_pengguna()
+        handlers = {
+            "btn-keluar": self.action_keluar,
+            "btn-cari-audio": lambda: self._muat_audio(
+                self.query_one("#input-cari-audio", Input).value
+            ),
+            "btn-reset-audio": self._aksi_reset_cari_audio,
+            "btn-putar": self._aksi_putar,
+            "btn-stop": self._aksi_stop,
+            "btn-skip": self._aksi_skip,
+            "btn-unduh": self._aksi_unduh,
+            "btn-isi-ubah-audio": self._isi_form_ubah_audio,
+            "btn-tambah-audio": self._aksi_tambah_audio,
+            "btn-simpan-audio": self._aksi_simpan_audio,
+            "btn-hapus-audio": self._aksi_hapus_audio,
+            "btn-tambah-teks": self._aksi_tambah_teks,
+            "btn-buat-playlist": self._aksi_buat_playlist,
+            "btn-ubah-playlist": self._aksi_ubah_playlist,
+            "btn-hapus-playlist": self._aksi_hapus_playlist,
+            "btn-tambah-ke-playlist": self._aksi_tambah_ke_playlist,
+            "btn-hapus-dari-playlist": self._aksi_hapus_dari_playlist,
+            "btn-pilih-pengguna": self._aksi_pilih_pengguna,
+            "btn-reset-skip": self._aksi_reset_skip,
+            "btn-tambah-pengguna": self._aksi_tambah_pengguna,
+            "btn-ubah-pengguna": self._aksi_ubah_pengguna,
+            "btn-hapus-pengguna": self._aksi_hapus_pengguna,
+        }
+        handler = handlers.get(event.button.id)
+        if handler is not None:
+            handler()
+
+    def _aksi_reset_cari_audio(self) -> None:
+        self.query_one("#input-cari-audio", Input).value = ""
+        self._muat_audio()
 
     # === AKSI AUDIO & PEMUTAR ===
     def _aksi_putar(self) -> None:
@@ -551,16 +516,32 @@ class MusikStreamingApp(App):
         except MusikStreamingError as e:
             self.notify(str(e), severity="error")
 
+    def _baca_form_audio(self):
+        return {
+            "jenis": self.query_one("#select-jenis-audio", Select).value,
+            "judul": self.query_one("#input-judul-audio", Input).value,
+            "durasi_str": self.query_one("#input-durasi-audio", Input).value,
+            "artis": self.query_one("#input-artis-audio", Input).value,
+            "nomor_str": self.query_one("#input-nomor-podcast", Input).value,
+            "file_path": self.query_one("#input-file-audio", Input).value,
+        }
+
+    def _reset_form_audio(self) -> None:
+        for selector in (
+            "#input-judul-audio",
+            "#input-durasi-audio",
+            "#input-artis-audio",
+            "#input-nomor-podcast",
+            "#input-file-audio",
+        ):
+            self.query_one(selector, Input).value = ""
+
     def _isi_form_ubah_audio(self) -> None:
         if self._selected_audio_id is None:
             self.notify("Pilih baris audio pada tabel terlebih dahulu.", severity="warning")
             return
         try:
-            daftar = self._service.semua_audio()
-            audio = next((a for a in daftar if a.id == self._selected_audio_id), None)
-            if audio is None:
-                self.notify("Audio tidak ditemukan.", severity="error")
-                return
+            audio = self._service.ambil_audio(self._selected_audio_id)
             self.query_one("#input-judul-audio", Input).value = audio.judul
             self.query_one("#input-durasi-audio", Input).value = str(audio.durasi)
             self.query_one("#input-file-audio", Input).value = audio.file_path or ""
@@ -577,22 +558,23 @@ class MusikStreamingApp(App):
             self.notify(str(e), severity="error")
 
     def _aksi_tambah_audio(self) -> None:
-        jenis = self.query_one("#select-jenis-audio", Select).value
-        judul = self.query_one("#input-judul-audio", Input).value
-        durasi_str = self.query_one("#input-durasi-audio", Input).value
-        artis = self.query_one("#input-artis-audio", Input).value
-        nomor_str = self.query_one("#input-nomor-podcast", Input).value
-        file_path = self.query_one("#input-file-audio", Input).value
-
+        data = self._baca_form_audio()
         try:
-            durasi = int(durasi_str)
-            if jenis == "lagu":
-                self._service.tambah_lagu(judul, durasi, artis, file_path=file_path)
-            else:
-                nomor = int(nomor_str) if nomor_str.strip() else 1
-                self._service.tambah_podcast(
-                    judul, durasi, artis, nomor, file_path=file_path
+            durasi = int(data["durasi_str"])
+            if data["jenis"] == "lagu":
+                self._service.tambah_lagu(
+                    data["judul"], durasi, data["artis"], file_path=data["file_path"]
                 )
+            else:
+                nomor = int(data["nomor_str"]) if data["nomor_str"].strip() else 1
+                self._service.tambah_podcast(
+                    data["judul"],
+                    durasi,
+                    data["artis"],
+                    nomor,
+                    file_path=data["file_path"],
+                )
+            self._reset_form_audio()
             self._muat_audio()
             self.notify("Audio berhasil ditambahkan.")
         except ValueError:
@@ -604,18 +586,19 @@ class MusikStreamingApp(App):
         if self._selected_audio_id is None:
             self.notify("Pilih audio yang ingin diubah terlebih dahulu.", severity="warning")
             return
-        judul = self.query_one("#input-judul-audio", Input).value
-        durasi_str = self.query_one("#input-durasi-audio", Input).value
-        artis = self.query_one("#input-artis-audio", Input).value
-        nomor_str = self.query_one("#input-nomor-podcast", Input).value
-        file_path = self.query_one("#input-file-audio", Input).value
-
+        data = self._baca_form_audio()
         try:
-            durasi = int(durasi_str)
-            nomor = int(nomor_str) if nomor_str.strip() else None
+            durasi = int(data["durasi_str"])
+            nomor = int(data["nomor_str"]) if data["nomor_str"].strip() else None
             self._service.ubah_audio(
-                self._selected_audio_id, judul, durasi, artis, nomor, file_path=file_path
+                self._selected_audio_id,
+                data["judul"],
+                durasi,
+                data["artis"],
+                nomor,
+                file_path=data["file_path"],
             )
+            self._reset_form_audio()
             self._muat_audio()
             self._muat_playlist()
             self.notify("Perubahan audio berhasil disimpan.")
