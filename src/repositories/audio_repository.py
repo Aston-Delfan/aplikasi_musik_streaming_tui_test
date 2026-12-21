@@ -29,11 +29,21 @@ class AudioRepository(BaseRepository):
             file_path=file_path,
         )
 
-    def create(self, audio):
+    @staticmethod
+    def _model_to_params(audio):
         jenis = "lagu" if isinstance(audio, Lagu) else "podcast"
         artis_atau_host = audio.artis if isinstance(audio, Lagu) else audio.host
         nomor_episode = None if isinstance(audio, Lagu) else audio.nomor
+        return (
+            audio.judul,
+            audio.durasi,
+            jenis,
+            artis_atau_host,
+            nomor_episode,
+            audio.file_path,
+        )
 
+    def create(self, audio):
         try:
             with self._db.get_connection() as conn:
                 cursor = conn.execute(
@@ -41,14 +51,7 @@ class AudioRepository(BaseRepository):
                     INSERT INTO audio (judul, durasi, jenis, artis_atau_host, nomor_episode, file_path)
                     VALUES (?, ?, ?, ?, ?, ?)
                     """,
-                    (
-                        audio.judul,
-                        audio.durasi,
-                        jenis,
-                        artis_atau_host,
-                        nomor_episode,
-                        audio.file_path,
-                    ),
+                    self._model_to_params(audio),
                 )
                 audio.id = cursor.lastrowid
                 return audio
@@ -88,10 +91,6 @@ class AudioRepository(BaseRepository):
             raise DatabaseError(str(e)) from e
 
     def update(self, audio):
-        jenis = "lagu" if isinstance(audio, Lagu) else "podcast"
-        artis_atau_host = audio.artis if isinstance(audio, Lagu) else audio.host
-        nomor_episode = None if isinstance(audio, Lagu) else audio.nomor
-
         try:
             with self._db.get_connection() as conn:
                 cursor = conn.execute(
@@ -100,15 +99,7 @@ class AudioRepository(BaseRepository):
                     SET judul = ?, durasi = ?, jenis = ?, artis_atau_host = ?, nomor_episode = ?, file_path = ?
                     WHERE id = ?
                     """,
-                    (
-                        audio.judul,
-                        audio.durasi,
-                        jenis,
-                        artis_atau_host,
-                        nomor_episode,
-                        audio.file_path,
-                        audio.id,
-                    ),
+                    (*self._model_to_params(audio), audio.id),
                 )
                 if cursor.rowcount == 0:
                     raise DataTidakDitemukanError("Audio", audio.id)

@@ -25,6 +25,17 @@ class PlaylistRepository(BaseRepository):
             playlist.tambah_lagu(AudioRepository._row_to_model(row))
         return playlist
 
+    def _rows_to_playlists(self, conn, rows):
+        result = []
+        for row in rows:
+            playlist = Playlist(
+                nama=row["nama"],
+                playlist_id=row["id"],
+                pengguna_id=row["pengguna_id"],
+            )
+            result.append(self._load_audio_items(conn, playlist))
+        return result
+
     def create(self, playlist):
         try:
             with self._db.get_connection() as conn:
@@ -59,15 +70,7 @@ class PlaylistRepository(BaseRepository):
         try:
             with self._db.get_connection() as conn:
                 rows = conn.execute("SELECT * FROM playlist ORDER BY id ASC").fetchall()
-                result = []
-                for row in rows:
-                    playlist = Playlist(
-                        nama=row["nama"],
-                        playlist_id=row["id"],
-                        pengguna_id=row["pengguna_id"],
-                    )
-                    result.append(self._load_audio_items(conn, playlist))
-                return result
+                return self._rows_to_playlists(conn, rows)
         except sqlite3.Error as e:
             raise DatabaseError(str(e)) from e
 
@@ -78,15 +81,7 @@ class PlaylistRepository(BaseRepository):
                     "SELECT * FROM playlist WHERE pengguna_id = ? ORDER BY id ASC",
                     (pengguna_id,),
                 ).fetchall()
-                result = []
-                for row in rows:
-                    playlist = Playlist(
-                        nama=row["nama"],
-                        playlist_id=row["id"],
-                        pengguna_id=row["pengguna_id"],
-                    )
-                    result.append(self._load_audio_items(conn, playlist))
-                return result
+                return self._rows_to_playlists(conn, rows)
         except sqlite3.Error as e:
             raise DatabaseError(str(e)) from e
 
