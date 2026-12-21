@@ -106,9 +106,9 @@ Basis data disimpan secara lokal di `data/musik_streaming.db` dengan `PRAGMA for
 
 | Anggota | NIM | Bagian yang Dikerjakan |
 |---|---|---|
-| Antonius Aston Delfan | 2501020078 | `exceptions.py`, layer `models/` (`Audio`, `Lagu`, `EpisodePodcast`), `AudioRepository`, dan class diagram |
+| Antonius Aston Delfan | 2501020078 | `models/pengguna.py`, `PenggunaRepository`, `MusikService`, TUI Textual (`src/ui/app.py`), dan `src/main.py` |
 | I Wayan Farrel Ichiro | 2501020067 | `models/playlist.py`, `DatabaseManager`, `BaseRepository`, `PlaylistRepository`, dan dokumentasi `README.md` |
-| Muhamad Iqbal Ar'rayyan | 2501020082 | `models/pengguna.py`, `PenggunaRepository`, `MusikService`, TUI Textual (`src/ui/app.py`), dan `src/main.py` |
+| Muhamad Iqbal Ar'rayyan | 2501020082 | `exceptions.py`, layer `models/` (`Audio`, `Lagu`, `EpisodePodcast`), `AudioRepository`, `AudioPlayer`, dan class diagram |
 
 ---
 
