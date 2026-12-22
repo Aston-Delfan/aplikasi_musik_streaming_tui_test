@@ -236,6 +236,11 @@ class MusikStreamingApp(App):
                             variant="default",
                         )
                         yield Button(
+                            "Skip",
+                            id="btn-skip-playlist",
+                            variant="warning",
+                        )
+                        yield Button(
                             "Tambah Audio Terpilih (dari Tab Katalog)",
                             id="btn-tambah-ke-playlist",
                             variant="primary",
@@ -490,6 +495,7 @@ class MusikStreamingApp(App):
             "btn-hapus-playlist": self._aksi_hapus_playlist,
             "btn-putar-playlist": self._aksi_putar_playlist,
             "btn-stop-playlist": self._aksi_stop,
+            "btn-skip-playlist": self._aksi_skip,
             "btn-tambah-ke-playlist": self._aksi_tambah_ke_playlist,
             "btn-hapus-dari-playlist": self._aksi_hapus_dari_playlist,
             "btn-pilih-pengguna": self._aksi_pilih_pengguna,
