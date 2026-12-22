@@ -119,6 +119,9 @@ class MusikService:
     def hentikan_audio(self):
         self._audio_player.stop()
 
+    def sedang_memutar_file(self):
+        return self._audio_player.is_playing()
+
     def unduh_audio(self, pengguna_id, audio_id):
         pengguna = self._pengguna_repo.get_by_id(pengguna_id)
         if not isinstance(pengguna, PenggunaPremium):
