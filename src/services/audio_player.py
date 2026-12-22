@@ -88,6 +88,25 @@ class AudioPlayer:
                 f"Gagal memutar file '{resolved.name}': {pygame_err}"
             ) from pygame_err
 
+    def is_playing(self):
+        if sys.platform == "win32" and self._using_mci:
+            try:
+                buf = ctypes.create_unicode_buffer(256)
+                err_code = ctypes.windll.winmm.mciSendStringW(
+                    f"status {self._MCI_ALIAS} mode", buf, 256, None
+                )
+                if err_code == 0:
+                    return buf.value.strip().lower() == "playing"
+            except Exception:
+                return False
+            return False
+        if self._initialized and self._mixer is not None:
+            try:
+                return bool(self._mixer.music.get_busy())
+            except Exception:
+                return False
+        return False
+
     def stop(self):
         self._stop_mci()
         if self._initialized and self._mixer is not None:

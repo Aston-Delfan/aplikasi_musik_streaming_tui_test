@@ -1,3 +1,5 @@
+import time
+
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
@@ -101,6 +103,7 @@ class MusikStreamingApp(App):
     BINDINGS = [
         Binding("q", "keluar", "Keluar"),
         Binding("r", "refresh_semua", "Refresh Data"),
+        Binding("s", "stop_audio", "Stop Audio"),
     ]
 
     def __init__(self, service):
@@ -111,6 +114,13 @@ class MusikStreamingApp(App):
         self._selected_playlist_id = None
         self._selected_playlist_audio_id = None
         self._selected_user_row_id = None
+        self._is_playing = False
+        self._play_queue: list[int] = []
+        self._play_queue_index = 0
+        self._play_source = "Katalog"
+        self._play_started_at = 0.0
+        self._current_duration = 0
+        self._current_has_file = False
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -216,9 +226,19 @@ class MusikStreamingApp(App):
 
                     with Horizontal(classes="row-actions"):
                         yield Button(
+                            "Putar Playlist",
+                            id="btn-putar-playlist",
+                            variant="success",
+                        )
+                        yield Button(
+                            "Stop",
+                            id="btn-stop-playlist",
+                            variant="default",
+                        )
+                        yield Button(
                             "Tambah Audio Terpilih (dari Tab Katalog)",
                             id="btn-tambah-ke-playlist",
-                            variant="success",
+                            variant="primary",
                         )
                         yield Button(
                             "Hapus Item dari Playlist",
@@ -277,6 +297,7 @@ class MusikStreamingApp(App):
     def on_mount(self) -> None:
         self._setup_tables()
         self.action_refresh_semua()
+        self.set_interval(0.5, self._cek_auto_next)
 
     def _setup_tables(self) -> None:
         konfigurasi_tabel = {
@@ -292,8 +313,12 @@ class MusikStreamingApp(App):
             tabel.add_columns(*kolom)
 
     def action_keluar(self) -> None:
+        self._is_playing = False
         self._service.hentikan_audio()
         self.exit()
+
+    def action_stop_audio(self) -> None:
+        self._aksi_stop()
 
     def action_refresh_semua(self) -> None:
         self._muat_pengguna()
@@ -463,6 +488,8 @@ class MusikStreamingApp(App):
             "btn-buat-playlist": self._aksi_buat_playlist,
             "btn-ubah-playlist": self._aksi_ubah_playlist,
             "btn-hapus-playlist": self._aksi_hapus_playlist,
+            "btn-putar-playlist": self._aksi_putar_playlist,
+            "btn-stop-playlist": self._aksi_stop,
             "btn-tambah-ke-playlist": self._aksi_tambah_ke_playlist,
             "btn-hapus-dari-playlist": self._aksi_hapus_dari_playlist,
             "btn-pilih-pengguna": self._aksi_pilih_pengguna,
@@ -480,18 +507,90 @@ class MusikStreamingApp(App):
         self._muat_audio()
 
     # === AKSI AUDIO & PEMUTAR ===
+    def _putar_dari_antrean(self, index: int, dari_auto_next: bool = False) -> str:
+        audio_id = self._play_queue[index]
+        audio = self._service.ambil_audio(audio_id)
+        pesan = self._service.putar_audio(self._active_user_id, audio_id)
+
+        self._is_playing = True
+        self._play_queue_index = index
+        self._play_started_at = time.monotonic()
+        self._current_duration = audio.durasi
+        self._current_has_file = bool(audio.file_path)
+
+        if self._play_source == "Katalog":
+            self._selected_audio_id = audio_id
+            tabel = self.query_one("#tabel-audio", DataTable)
+            keys = [row.key.value for row in tabel.ordered_rows]
+            if str(audio_id) in keys:
+                tabel.move_cursor(row=keys.index(str(audio_id)))
+        else:
+            tabel_item = self.query_one("#tabel-playlist-item", DataTable)
+            if 0 <= index < len(tabel_item.ordered_rows):
+                tabel_item.move_cursor(row=index)
+
+        self.query_one("#status-putar", Static).update(
+            f"Status Putar ({self._play_source}): {pesan}"
+        )
+        if dari_auto_next:
+            self.notify(f"Lanjut memutar ({self._play_source}): {pesan}")
+        return pesan
+
+    def _cek_auto_next(self) -> None:
+        if not self._is_playing or not self._play_queue or self._active_user_id is None:
+            return
+        if self._current_has_file:
+            selesai = not self._service.sedang_memutar_file()
+        else:
+            selesai = (time.monotonic() - self._play_started_at) >= self._current_duration
+        if not selesai:
+            return
+
+        next_index = (self._play_queue_index + 1) % len(self._play_queue)
+        try:
+            self._putar_dari_antrean(next_index, dari_auto_next=True)
+        except MusikStreamingError as e:
+            self._is_playing = False
+            self.notify(str(e), severity="error")
+
     def _aksi_putar(self) -> None:
         if self._active_user_id is None or self._selected_audio_id is None:
             self.notify("Pilih pengguna aktif dan audio terlebih dahulu.", severity="warning")
             return
+        tabel = self.query_one("#tabel-audio", DataTable)
+        keys = [int(row.key.value) for row in tabel.ordered_rows if row.key.value is not None]
+        if not keys:
+            self.notify("Katalog audio kosong.", severity="warning")
+            return
+        self._play_queue = keys
+        self._play_source = "Katalog"
+        index = keys.index(self._selected_audio_id) if self._selected_audio_id in keys else 0
         try:
-            pesan = self._service.putar_audio(self._active_user_id, self._selected_audio_id)
-            self.query_one("#status-putar", Static).update(f"Status Putar: {pesan}")
+            pesan = self._putar_dari_antrean(index)
             self.notify(pesan)
         except MusikStreamingError as e:
+            self._is_playing = False
+            self.notify(str(e), severity="error")
+
+    def _aksi_putar_playlist(self) -> None:
+        if self._active_user_id is None or self._selected_playlist_id is None:
+            self.notify("Pilih pengguna aktif dan playlist terlebih dahulu.", severity="warning")
+            return
+        try:
+            pl = self._service.ambil_playlist(self._selected_playlist_id)
+            if not pl.daftar_lagu:
+                self.notify(f"Playlist '{pl.nama}' masih kosong.", severity="warning")
+                return
+            self._play_queue = [audio.id for audio in pl.daftar_lagu]
+            self._play_source = f"Playlist '{pl.nama}'"
+            pesan = self._putar_dari_antrean(0)
+            self.notify(f"Memutar {self._play_source}: {pesan}")
+        except MusikStreamingError as e:
+            self._is_playing = False
             self.notify(str(e), severity="error")
 
     def _aksi_stop(self) -> None:
+        self._is_playing = False
         self._service.hentikan_audio()
         self.query_one("#status-putar", Static).update("Status Putar: Pemutaran dihentikan")
         self.notify("Pemutaran audio dihentikan.")
@@ -502,32 +601,32 @@ class MusikStreamingApp(App):
             return
         try:
             pesan_skip = self._service.skip_audio(self._active_user_id)
+            self._is_playing = False
             self._update_status_pengguna()
             self._muat_pengguna()
 
-            tabel = self.query_one("#tabel-audio", DataTable)
-            rows = tabel.ordered_rows
-            if not rows:
+            if not self._play_queue:
+                tabel = self.query_one("#tabel-audio", DataTable)
+                self._play_queue = [
+                    int(row.key.value)
+                    for row in tabel.ordered_rows
+                    if row.key.value is not None
+                ]
+                self._play_source = "Katalog"
+                if self._selected_audio_id in self._play_queue:
+                    self._play_queue_index = self._play_queue.index(self._selected_audio_id)
+                else:
+                    self._play_queue_index = -1
+
+            if not self._play_queue:
                 self.query_one("#status-putar", Static).update(
                     f"Status Putar: {pesan_skip}"
                 )
                 self.notify(pesan_skip)
                 return
 
-            keys = [row.key.value for row in rows]
-            if str(self._selected_audio_id) in keys:
-                next_index = (keys.index(str(self._selected_audio_id)) + 1) % len(keys)
-            else:
-                next_index = 0
-
-            next_audio_id = int(keys[next_index])
-            self._selected_audio_id = next_audio_id
-            tabel.move_cursor(row=next_index)
-
-            pesan_putar = self._service.putar_audio(self._active_user_id, next_audio_id)
-            self.query_one("#status-putar", Static).update(
-                f"Status Putar: {pesan_putar}"
-            )
+            next_index = (self._play_queue_index + 1) % len(self._play_queue)
+            pesan_putar = self._putar_dari_antrean(next_index)
             self.notify(f"{pesan_skip} | {pesan_putar}")
         except MusikStreamingError as e:
             self.notify(str(e), severity="error")
