@@ -241,7 +241,7 @@ class MusikStreamingApp(App):
                             variant="warning",
                         )
                         yield Button(
-                            "Tambah Audio Terpilih (dari Tab Katalog)",
+                            "Tambah Audio",
                             id="btn-tambah-ke-playlist",
                             variant="primary",
                         )
