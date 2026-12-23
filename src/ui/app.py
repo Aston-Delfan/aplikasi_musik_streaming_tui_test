@@ -1,5 +1,6 @@
 import time
 
+from rich.markup import escape
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
@@ -536,10 +537,10 @@ class MusikStreamingApp(App):
                 tabel_item.move_cursor(row=index)
 
         self.query_one("#status-putar", Static).update(
-            f"Status Putar ({self._play_source}): {pesan}"
+            escape(f"Status Putar ({self._play_source}): {pesan}")
         )
         if dari_auto_next:
-            self.notify(f"Lanjut memutar ({self._play_source}): {pesan}")
+            self.notify(escape(f"Lanjut memutar ({self._play_source}): {pesan}"))
         return pesan
 
     def _cek_auto_next(self) -> None:
@@ -573,7 +574,7 @@ class MusikStreamingApp(App):
         index = keys.index(self._selected_audio_id) if self._selected_audio_id in keys else 0
         try:
             pesan = self._putar_dari_antrean(index)
-            self.notify(pesan)
+            self.notify(escape(pesan))
         except MusikStreamingError as e:
             self._is_playing = False
             self.notify(str(e), severity="error")
@@ -590,7 +591,7 @@ class MusikStreamingApp(App):
             self._play_queue = [audio.id for audio in pl.daftar_lagu]
             self._play_source = f"Playlist '{pl.nama}'"
             pesan = self._putar_dari_antrean(0)
-            self.notify(f"Memutar {self._play_source}: {pesan}")
+            self.notify(escape(f"Memutar {self._play_source}: {pesan}"))
         except MusikStreamingError as e:
             self._is_playing = False
             self.notify(str(e), severity="error")
@@ -633,7 +634,7 @@ class MusikStreamingApp(App):
 
             next_index = (self._play_queue_index + 1) % len(self._play_queue)
             pesan_putar = self._putar_dari_antrean(next_index)
-            self.notify(f"{pesan_skip} | {pesan_putar}")
+            self.notify(escape(f"{pesan_skip} | {pesan_putar}"))
         except MusikStreamingError as e:
             self.notify(str(e), severity="error")
 
