@@ -1,6 +1,7 @@
 import time
 
 from rich.markup import escape
+from rich.text import Text
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
@@ -537,7 +538,7 @@ class MusikStreamingApp(App):
                 tabel_item.move_cursor(row=index)
 
         self.query_one("#status-putar", Static).update(
-            escape(f"Status Putar ({self._play_source}): {pesan}")
+            Text(f"Status Putar ({self._play_source}): {pesan}")
         )
         if dari_auto_next:
             self.notify(escape(f"Lanjut memutar ({self._play_source}): {pesan}"))
